@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from scipy.signal import welch
+from scipy.signal import welch, resample
 
 # ── Load data ──────────────────────────────────────────────────────────────────
 df = pd.read_csv("accelerometer4.csv")
@@ -32,6 +32,10 @@ fig1.tight_layout()
 # Set to None to use the full record.
 window_duration = 20.0  # seconds
 
+# Target sample rate for frequency analysis (Hz).
+# Must be >= 2x the highest frequency of interest (Nyquist).
+analysis_fs = 100.0  # Hz
+
 if window_duration is not None and window_duration < time[-1] - time[0]:
     mask = time >= time[-1] - window_duration
     win_label = f"last {window_duration:.0f} s"
@@ -45,31 +49,39 @@ ay_ac = ay[mask] - ay[mask].mean()
 az_ac = az[mask] - az[mask].mean()
 n_w = ax_ac.size
 
+# Resample to analysis_fs (anti-aliasing is handled by scipy.signal.resample)
+n_resampled = int(round(n_w * analysis_fs / fs))
+ax_ac = resample(ax_ac, n_resampled)
+ay_ac = resample(ay_ac, n_resampled)
+az_ac = resample(az_ac, n_resampled)
+dt_analysis = 1.0 / analysis_fs
+nyquist = analysis_fs / 2
+
 # ── Figure 2 — Frequency domain ────────────────────────────────────────────
 fig2, (ax_amp, ax_psd) = plt.subplots(2, 1, figsize=(12, 8))
 
 # — Amplitude spectrum (FFT) —
-freqs = np.fft.rfftfreq(n_w, d=dt)
+freqs = np.fft.rfftfreq(n_resampled, d=dt_analysis)
 for signal, label in [(ax_ac, "X"), (ay_ac, "Y"), (az_ac, "Z")]:
-    amplitude = np.abs(np.fft.rfft(signal)) / n_w
+    amplitude = np.abs(np.fft.rfft(signal)) / n_resampled
     ax_amp.plot(freqs, amplitude, label=label, linewidth=0.8)
 
 ax_amp.set_xlabel("Frequency (Hz)")
 ax_amp.set_ylabel("Acceletation (m/s²)")
-ax_amp.set_title(f"Amplitude Spectrum — {win_label} (mean removed)")
-ax_amp.set_xlim(0, 100)
+ax_amp.set_title(f"Amplitude Spectrum — {win_label} @ {analysis_fs:.0f} Hz (mean removed)")
+ax_amp.set_xlim(0, nyquist)
 ax_amp.legend()
 ax_amp.grid(True, alpha=0.3)
 
 # — Power Spectral Density (Welch) —
 for signal, label in [(ax_ac, "X"), (ay_ac, "Y"), (az_ac, "Z")]:
-    f_welch, psd = welch(signal, fs=fs, nperseg=min(4096, n_w // 4))
+    f_welch, psd = welch(signal, fs=analysis_fs, nperseg=min(4096, n_resampled // 4))
     ax_psd.plot(f_welch, psd, label=label, linewidth=0.8)
 
 ax_psd.set_xlabel("Frequency (Hz)")
 ax_psd.set_ylabel("PSD ((m/s²)²/Hz)")
-ax_psd.set_title(f"Power Spectral Density — Welch — {win_label} (mean removed)")
-ax_psd.set_xlim(0, 100)
+ax_psd.set_title(f"Power Spectral Density — Welch — {win_label} @ {analysis_fs:.0f} Hz (mean removed)")
+ax_psd.set_xlim(0, nyquist)
 ax_psd.legend()
 ax_psd.grid(True, alpha=0.3)
 
