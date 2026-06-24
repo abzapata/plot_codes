@@ -4,7 +4,7 @@ import matplotlib.pyplot as plt
 from scipy.signal import welch
 
 # ── Load data ──────────────────────────────────────────────────────────────────
-df = pd.read_csv("accelerometer.csv")
+df = pd.read_csv("accelerometer1.csv")
 
 time = df["Time (s)"].to_numpy()
 ax   = df["Acceleration x (m/s^2)"].to_numpy()
@@ -46,6 +46,7 @@ for signal, label in [(ax_ac, "X"), (ay_ac, "Y"), (az_ac, "Z")]:
 ax_amp.set_xlabel("Frequency (Hz)")
 ax_amp.set_ylabel("Amplitude (m/s²)")
 ax_amp.set_title("Amplitude Spectrum (mean removed)")
+ax_amp.set_xlim(0, 100)
 ax_amp.legend()
 ax_amp.grid(True, alpha=0.3)
 
@@ -57,6 +58,7 @@ for signal, label in [(ax_ac, "X"), (ay_ac, "Y"), (az_ac, "Z")]:
 ax_psd.set_xlabel("Frequency (Hz)")
 ax_psd.set_ylabel("PSD ((m/s²)²/Hz)")
 ax_psd.set_title("Power Spectral Density — Welch (mean removed)")
+ax_psd.set_xlim(0, 100)
 ax_psd.legend()
 ax_psd.grid(True, alpha=0.3)
 
